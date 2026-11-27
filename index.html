@@ -235,6 +235,22 @@
   .f-layout.v8 .w{transform:scale(1.8)}
   .f-layout .w.on{opacity:1;transform:none;filter:none}
 
+  /* ===== tap a friend's photo -> full screen ===== */
+  .rg .mini-av,.avatar,.mini-av{cursor:zoom-in}
+  #lightbox{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;
+            background:rgba(4,7,22,.95);backdrop-filter:blur(6px);cursor:zoom-out}
+  #lightbox.on{display:flex;animation:lbIn .35s ease both}
+  @keyframes lbIn{from{opacity:0}to{opacity:1}}
+  #lightbox figure{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:64px 20px 24px}
+  #lbMedia{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center}
+  #lbMedia img{max-width:100%;max-height:100%;object-fit:contain;border-radius:18px;
+               box-shadow:0 0 90px rgba(255,200,87,.35);animation:lbZoom .55s cubic-bezier(.2,1.2,.4,1) both}
+  #lbMedia .fb.big{display:flex;width:min(70vmin,420px);height:min(70vmin,420px);border-radius:50%;font-size:min(30vmin,12rem);
+                   animation:lbZoom .55s cubic-bezier(.2,1.2,.4,1) both}
+  @keyframes lbZoom{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:none}}
+  #lbCap{font-family:'Pacifico',cursive;font-size:clamp(1.6rem,5vw,2.6rem);color:var(--gold);text-shadow:0 0 24px rgba(255,200,87,.6)}
+  #lbClose{position:absolute;top:16px;right:16px;width:46px;height:46px;padding:0;font-size:1.3rem;border-radius:50%;z-index:2}
+
   /* ===== cake cutting (welcome page) ===== */
   .cakebox{display:flex;flex-direction:column;align-items:center;gap:12px;margin:6px 0 34px}
   .cake-msg{font-family:'Caveat',cursive;font-size:1.8rem;font-weight:700;color:var(--gold);min-height:1.5em;text-align:center}
@@ -379,6 +395,11 @@
 <!-- music: put your song at music/song.mp3 -->
 <audio id="bgm" loop preload="auto" src="music/song.mp3"></audio>
 <button id="musicBtn" class="off" aria-label="Music on/off">🔇</button>
+
+<div id="lightbox" role="dialog" aria-label="Photo" aria-hidden="true">
+  <button id="lbClose" aria-label="Band karo">✕</button>
+  <figure><div id="lbMedia"></div><figcaption id="lbCap"></figcaption></figure>
+</div>
 
 <div id="intro">
   <div id="iCard">
@@ -668,11 +689,11 @@ lockNext(); cakeUI();
 let sx=0,sy=0,st=null;
 document.addEventListener('touchstart',e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;st=e.target},{passive:true});
 document.addEventListener('touchend',e=>{
-  if(!introDone) return; const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+  if(!introDone||lb.classList.contains('on')) return; const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
   if(Math.abs(dx)>70&&Math.abs(dy)<60) go(cur+(dx<0?1:-1));
 },{passive:true});
 document.addEventListener('keydown',e=>{
-  if(!introDone) return;
+  if(!introDone||lb.classList.contains('on')) return;
   if(e.key==='ArrowRight') go(cur+1);
   if(e.key==='ArrowLeft') go(cur-1);
 });
@@ -768,6 +789,27 @@ document.addEventListener('pointermove',e=>{          /* golden dust follows the
 function finale(n){
   for(let k=0;k<n;k++) fireTimers.push(setTimeout(()=>boom(innerWidth*(.12+Math.random()*.76),innerHeight*(.12+Math.random()*.45),70),k*420));
 }
+
+/* ---------- tap any friend's photo -> enlarge to full screen ---------- */
+const lb=$('lightbox'), lbMedia=$('lbMedia'), lbCap=$('lbCap');
+function openPhoto(el){
+  const img=el.querySelector('img');
+  lbMedia.innerHTML='';
+  if(img){ const c=document.createElement('img'); c.src=img.currentSrc||img.src; c.alt=img.alt; lbMedia.appendChild(c); }
+  else{ const fb=el.querySelector('.fb'); const d=document.createElement('div'); d.className='fb big'; d.textContent=fb?fb.textContent:'★'; lbMedia.appendChild(d); }
+  lbCap.textContent=(el.getAttribute('title')||(img&&img.alt)||'').trim();
+  lb.classList.add('on'); lb.setAttribute('aria-hidden','false'); document.body.classList.add('lock');
+}
+function closePhoto(){
+  lb.classList.remove('on'); lb.setAttribute('aria-hidden','true');
+  if(introDone) document.body.classList.remove('lock');
+}
+document.addEventListener('click',e=>{
+  if(lb.classList.contains('on')){ closePhoto(); return; }
+  const t=e.target.closest('.rg, .avatar, .mini');
+  if(t){ e.preventDefault(); openPhoto(t); }
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&lb.classList.contains('on')) closePhoto(); });
 
 /* ---------- intro: tap to light the lantern ---------- */
 (function intro(){
